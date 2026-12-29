@@ -1,0 +1,5 @@
+scenario,total_transactions,successful_transactions,rejected_transactions,submitted_fees,collected_fees,average_fee,processing_time,throughput_tps,verification_result
+Valid Batch,5,5,0,130000.0,130000.0,26000.0,0.0012295000001358858,4066.693777509064,Valid
+Fraud Batch,5,0,5,130000.0,0,0,0.0010507000001780398,0.0,Rejected
+Valid Batch,5,5,0,130000.0,130000.0,26000.0,0.0024868999998943764,2010.5352045568218,Valid
+Fraud Batch,5,0,5,130000.0,0,0,0.0011037999997824954,0.0,Rejected
