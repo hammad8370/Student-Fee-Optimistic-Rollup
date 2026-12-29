@@ -1,312 +1,180 @@
 
 from pathlib import Path
 
+import streamlit as st
 import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
-import streamlit as st
 
 
-# ============================================================
-# STUDENT FEE PAYMENT OPTIMISTIC ROLLUP
-# CPSEF WEB DASHBOARD
-# ============================================================
-
-BASE_DIR = Path(__file__).parent
-DATA_DIR = BASE_DIR / "data"
-
-TRANSACTION_FILE = DATA_DIR / "transactions.csv"
-RESULT_FILE = DATA_DIR / "simulation_results.csv"
-
-
-# ============================================================
+# =========================================================
 # PAGE CONFIGURATION
-# ============================================================
+# =========================================================
 
 st.set_page_config(
-    page_title="Student Fee Optimistic Rollup",
+    page_title="Student Fee Optimistic Rollup Dashboard",
     page_icon="⛓️",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
 
-# ============================================================
+# =========================================================
+# FILE PATHS
+# =========================================================
+
+BASE_DIR = Path(__file__).parent
+
+# Supports CSV files in either root or data folder.
+def find_csv(filename):
+    possible_paths = [
+        BASE_DIR / "data" / filename,
+        BASE_DIR / filename
+    ]
+
+    for path in possible_paths:
+        if path.exists():
+            return path
+
+    return None
+
+
+TRANSACTION_FILE = find_csv("transactions.csv")
+RESULT_FILE = find_csv("simulation_results.csv")
+
+
+# =========================================================
 # CUSTOM CSS
-# ============================================================
+# =========================================================
 
 st.markdown("""
 <style>
 
-/* Main background */
 .stApp {
-    background: #f1f5f9;
+    background-color: #f3f6fb;
 }
 
-/* Main content */
-.block-container {
-    padding-top: 1.5rem;
-    padding-bottom: 2rem;
+header[data-testid="stHeader"] {
+    background-color: transparent;
 }
 
-/* Header */
 .main-title {
-    color: #ffffff;
-    font-size: 30px;
-    font-weight: 800;
-    margin-bottom: 5px;
-}
-
-.main-subtitle {
-    color: #cbd5e1;
-    font-size: 14px;
-}
-
-/* Dashboard header */
-.dashboard-header {
-    background: linear-gradient(120deg, #0f172a, #1e3a8a);
+    background: linear-gradient(120deg, #102a43, #176b87);
     padding: 28px;
-    border-radius: 16px;
-    margin-bottom: 24px;
-    box-shadow: 0 5px 18px rgba(15, 23, 42, 0.15);
+    border-radius: 14px;
+    color: white;
+    margin-bottom: 22px;
 }
 
-/* Metric cards */
+.main-title h1 {
+    color: white;
+    font-size: 30px;
+    margin-bottom: 8px;
+}
+
+.main-title p {
+    color: #e0f2fe;
+    font-size: 15px;
+}
+
 .metric-card {
-    background: #ffffff;
-    border: 1px solid #dbeafe;
-    border-left: 5px solid #2563eb;
-    border-radius: 13px;
+    background: white;
     padding: 20px;
-    min-height: 120px;
-    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.06);
+    border-radius: 12px;
+    border: 1px solid #dce5ef;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    min-height: 115px;
 }
 
 .metric-label {
-    color: #64748b;
-    font-size: 13px;
+    color: #526477;
+    font-size: 14px;
     font-weight: 600;
-    margin-bottom: 12px;
 }
 
 .metric-value {
-    color: #0f172a;
+    color: #102a43;
     font-size: 27px;
-    font-weight: 800;
-    overflow-wrap: anywhere;
+    font-weight: 700;
+    margin-top: 9px;
 }
 
-.metric-note {
-    color: #64748b;
-    font-size: 12px;
-    margin-top: 7px;
+.section-title {
+    color: #102a43;
+    font-size: 21px;
+    font-weight: 700;
+    margin-top: 22px;
+    margin-bottom: 12px;
 }
 
-/* Section headings */
-.section-heading {
-    color: #172554;
-    font-size: 22px;
-    font-weight: 800;
-    margin-top: 12px;
-    margin-bottom: 15px;
+.info-card {
+    background: white;
+    padding: 18px;
+    border-radius: 12px;
+    border: 1px solid #dce5ef;
+    color: #102a43;
 }
 
-/* Sidebar */
-section[data-testid="stSidebar"] {
-    background: #0f172a;
-}
-
-section[data-testid="stSidebar"] * {
-    color: #ffffff;
-}
-
-/* Buttons */
-.stButton button {
-    border-radius: 9px;
-    font-weight: 600;
-}
-
-/* Dataframes */
-[data-testid="stDataFrame"] {
-    border-radius: 10px;
-}
-
-/* Footer */
 .footer {
     text-align: center;
     color: #64748b;
-    font-size: 12px;
-    padding: 20px;
+    padding: 22px;
+    margin-top: 30px;
+    border-top: 1px solid #dce5ef;
 }
 
 </style>
 """, unsafe_allow_html=True)
 
 
-# ============================================================
+# =========================================================
 # LOAD DATA
-# ============================================================
+# =========================================================
 
-@st.cache_data(ttl=3)
-def load_data():
+@st.cache_data
+def load_csv(path):
+    if path is None:
+        return pd.DataFrame()
 
-    if TRANSACTION_FILE.exists():
-        transactions = pd.read_csv(TRANSACTION_FILE)
-    else:
-        transactions = pd.DataFrame(
-            columns=["student_id", "student_name", "amount"]
-        )
-
-    if RESULT_FILE.exists():
-        results = pd.read_csv(RESULT_FILE)
-    else:
-        results = pd.DataFrame()
-
-    return transactions, results
+    try:
+        return pd.read_csv(path)
+    except Exception:
+        return pd.DataFrame()
 
 
-transactions, results = load_data()
+transactions = load_csv(TRANSACTION_FILE)
+results = load_csv(RESULT_FILE)
 
 
-# ============================================================
-# HELPER FUNCTIONS
-# ============================================================
-
-def metric_card(label, value, note, color="#2563eb"):
-
-    st.markdown(
-        f"""
-        <div class="metric-card" style="border-left-color:{color};">
-            <div class="metric-label">{label}</div>
-            <div class="metric-value">{value}</div>
-            <div class="metric-note">{note}</div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-
-def section_title(title):
-
-    st.markdown(
-        f'<div class="section-heading">{title}</div>',
-        unsafe_allow_html=True
-    )
-
-
-# ============================================================
-# SIDEBAR
-# ============================================================
-
-st.sidebar.markdown("# ⛓️ ROLLUP SYSTEM")
-st.sidebar.markdown("### CPSEF Dashboard")
-st.sidebar.success("Dashboard Online")
-
-st.sidebar.markdown("---")
-
-st.sidebar.markdown("### Navigation")
-
-page = st.sidebar.radio(
-    "Select Dashboard Section",
-    [
-        "Overview",
-        "Student Transactions",
-        "Performance Analysis",
-        "Simulation History"
-    ]
-)
-
-st.sidebar.markdown("---")
-
-if st.sidebar.button("🔄 Refresh Dashboard", use_container_width=True):
-    st.cache_data.clear()
-    st.rerun()
-
-st.sidebar.markdown("### Simulation Instructions")
-st.sidebar.code(
-    "python main.py",
-    language="powershell"
-)
-
-st.sidebar.caption(
-    "Run your simulation in another terminal, then refresh this dashboard."
-)
-
-
-# ============================================================
-# HEADER
-# ============================================================
-
-st.markdown(
-    """
-    <div class="dashboard-header">
-        <div class="main-title">
-            ⛓️ Student Fee Payment Optimistic Rollup
-        </div>
-        <div class="main-subtitle">
-            Combined Performance and Security Evaluation Framework (CPSEF)
-        </div>
-        <br>
-        <span style="
-            background:#16a34a;
-            color:white;
-            padding:6px 12px;
-            border-radius:20px;
-            font-size:12px;
-            font-weight:700;">
-            ● SYSTEM DASHBOARD
-        </span>
-    </div>
-    """,
-    unsafe_allow_html=True
-)
-
-
-# ============================================================
+# =========================================================
 # DATA VALIDATION
-# ============================================================
-
-required_transaction_columns = {
-    "student_id", "student_name", "amount"
-}
-
-required_result_columns = {
-    "scenario",
-    "total_transactions",
-    "successful_transactions",
-    "rejected_transactions",
-    "submitted_fees",
-    "collected_fees",
-    "average_fee",
-    "processing_time",
-    "throughput_tps",
-    "verification_result"
-}
-
-if not required_transaction_columns.issubset(transactions.columns):
-
-    st.error(
-        "Transaction CSV is missing required columns. "
-        "Required: student_id, student_name, amount."
-    )
-    st.stop()
-
-if not results.empty and not required_result_columns.issubset(results.columns):
-
-    st.error(
-        "Simulation results CSV has an unexpected format. "
-        "Please check data/simulation_results.csv."
-    )
-    st.stop()
-
-
-# Convert numerical columns safely
-if not transactions.empty:
-    transactions["amount"] = pd.to_numeric(
-        transactions["amount"], errors="coerce"
-    ).fillna(0)
+# =========================================================
 
 if not results.empty:
+
+    required_columns = [
+        "scenario",
+        "total_transactions",
+        "successful_transactions",
+        "rejected_transactions",
+        "submitted_fees",
+        "collected_fees",
+        "average_fee",
+        "processing_time",
+        "throughput_tps",
+        "verification_result"
+    ]
+
+    missing_columns = [
+        col for col in required_columns
+        if col not in results.columns
+    ]
+
+    if missing_columns:
+        st.error(
+            "The simulation results CSV is missing columns: "
+            + ", ".join(missing_columns)
+        )
+        st.stop()
 
     numeric_columns = [
         "total_transactions",
@@ -319,25 +187,84 @@ if not results.empty:
         "throughput_tps"
     ]
 
-    for column in numeric_columns:
-        results[column] = pd.to_numeric(
-            results[column], errors="coerce"
+    for col in numeric_columns:
+        results[col] = pd.to_numeric(
+            results[col], errors="coerce"
         ).fillna(0)
 
 
-# ============================================================
-# PAGE 1: OVERVIEW
-# ============================================================
+# =========================================================
+# HEADER
+# =========================================================
+
+st.markdown("""
+<div class="main-title">
+    <h1>⛓️ Student Fee Payment Optimistic Rollup</h1>
+    <p>
+        Blockchain-based Layer 2 Simulation |
+        CPSEF Performance and Security Evaluation Dashboard
+    </p>
+</div>
+""", unsafe_allow_html=True)
+
+
+# =========================================================
+# SIDEBAR NAVIGATION
+# =========================================================
+
+st.sidebar.title("⛓️ Project Navigation")
+
+page = st.sidebar.radio(
+    "Select Dashboard Page",
+    [
+        "Overview",
+        "Student Transactions",
+        "Performance Analysis",
+        "Simulation History"
+    ]
+)
+
+st.sidebar.divider()
+
+st.sidebar.info(
+    "This project is an educational Python simulation "
+    "of Optimistic Rollup concepts."
+)
+
+
+# =========================================================
+# REUSABLE METRIC CARD
+# =========================================================
+
+def metric_card(label, value):
+    st.markdown(
+        f"""
+        <div class="metric-card">
+            <div class="metric-label">{label}</div>
+            <div class="metric-value">{value}</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+
+# =========================================================
+# OVERVIEW PAGE
+# =========================================================
 
 if page == "Overview":
 
-    section_title("📊 Overall Simulation Summary")
+    st.markdown(
+        '<div class="section-title">Overall Simulation Summary</div>',
+        unsafe_allow_html=True
+    )
 
     if results.empty:
 
         st.warning(
             "No simulation results available. "
-            "Run python main.py to generate simulation results."
+            "Check that simulation_results.csv exists "
+            "in the repository root or data folder."
         )
 
     else:
@@ -354,431 +281,360 @@ if page == "Overview":
             results["rejected_transactions"].sum()
         )
 
-        submitted = float(
-            results["submitted_fees"].sum()
-        )
+        total_collected = results[
+            "collected_fees"
+        ].sum()
 
-        collected = float(
-            results["collected_fees"].sum()
-        )
+        total_submitted = results[
+            "submitted_fees"
+        ].sum()
 
-        col1, col2, col3, col4 = st.columns(4)
+        average_throughput = results[
+            "throughput_tps"
+        ].mean()
 
-        with col1:
+        c1, c2, c3 = st.columns(3)
+
+        with c1:
             metric_card(
                 "Total Transactions",
-                f"{total_transactions:,}",
-                "All recorded simulation transactions",
-                "#2563eb"
+                f"{total_transactions:,}"
             )
 
-        with col2:
+        with c2:
             metric_card(
                 "Successful Transactions",
-                f"{successful:,}",
-                "Transactions finalized successfully",
-                "#16a34a"
+                f"{successful:,}"
             )
 
-        with col3:
+        with c3:
             metric_card(
                 "Rejected Transactions",
-                f"{rejected:,}",
-                "Transactions rejected during verification",
-                "#dc2626"
+                f"{rejected:,}"
             )
 
-        with col4:
+        c4, c5, c6 = st.columns(3)
+
+        with c4:
             metric_card(
-                "Fees Collected",
-                f"PKR {collected:,.0f}",
-                "Fees from finalized batches",
-                "#7c3aed"
+                "Total Fees Collected",
+                f"PKR {total_collected:,.2f}"
             )
 
-        st.markdown("<br>", unsafe_allow_html=True)
-
-        col1, col2, col3 = st.columns(3)
-
-        with col1:
+        with c5:
             metric_card(
-                "Submitted Fees",
-                f"PKR {submitted:,.0f}",
-                "Total submitted across recorded runs",
-                "#0891b2"
+                "Total Fees Submitted",
+                f"PKR {total_submitted:,.2f}"
             )
 
-        with col2:
-            success_rate = (
-                successful / total_transactions * 100
-                if total_transactions else 0
-            )
-
+        with c6:
             metric_card(
-                "Success Rate",
-                f"{success_rate:.1f}%",
-                "Successful / total transactions",
-                "#16a34a"
+                "Average Throughput",
+                f"{average_throughput:,.2f} TPS"
             )
 
-        with col3:
+        # Latest scenario
+        st.markdown(
+            '<div class="section-title">Latest Scenario Performance</div>',
+            unsafe_allow_html=True
+        )
+
+        latest = results.iloc[-1]
+
+        a, b, c, d = st.columns(4)
+
+        with a:
             metric_card(
-                "Simulation Runs",
-                f"{len(results):,}",
-                "Number of recorded scenarios",
-                "#d97706"
+                "Scenario",
+                str(latest["scenario"])
             )
 
-        st.markdown("---")
-
-        # Latest scenario performance
-
-        section_title("⚡ Latest Scenario Performance")
-
-        valid_rows = results[
-            results["scenario"] == "Valid Batch"
-        ]
-
-        fraud_rows = results[
-            results["scenario"] == "Fraud Batch"
-        ]
-
-        valid = (
-            valid_rows.iloc[-1]
-            if not valid_rows.empty else None
-        )
-
-        fraud = (
-            fraud_rows.iloc[-1]
-            if not fraud_rows.empty else None
-        )
-
-        col1, col2, col3, col4 = st.columns(4)
-
-        with col1:
-
-            if valid is not None:
-                metric_card(
-                    "Valid Batch Throughput",
-                    f"{valid['throughput_tps']:,.2f} TPS",
-                    "Latest valid simulation",
-                    "#2563eb"
-                )
-            else:
-                metric_card(
-                    "Valid Batch Throughput",
-                    "No data",
-                    "Run a valid batch",
-                    "#2563eb"
-                )
-
-        with col2:
-
-            if valid is not None:
-                metric_card(
-                    "Valid Processing Time",
-                    f"{valid['processing_time']:.5f} sec",
-                    "Latest valid batch processing",
-                    "#0891b2"
-                )
-            else:
-                metric_card(
-                    "Valid Processing Time",
-                    "No data",
-                    "Run a valid batch",
-                    "#0891b2"
-                )
-
-        with col3:
-
-            if fraud is not None:
-                metric_card(
-                    "Fraud Batch Status",
-                    str(fraud["verification_result"]),
-                    "Latest fraud/tampering test",
-                    "#dc2626"
-                )
-            else:
-                metric_card(
-                    "Fraud Batch Status",
-                    "No data",
-                    "Run a fraud test",
-                    "#dc2626"
-                )
-
-        with col4:
-
-            if fraud is not None:
-                metric_card(
-                    "Fraud Batch Collected",
-                    f"PKR {fraud['collected_fees']:,.0f}",
-                    "Fees accepted from fraud batch",
-                    "#7c3aed"
-                )
-            else:
-                metric_card(
-                    "Fraud Batch Collected",
-                    "No data",
-                    "Run a fraud test",
-                    "#7c3aed"
-                )
-
-        st.markdown("---")
-
-        # Recent history
-
-        section_title("📋 Recent Simulation Records")
-
-        st.dataframe(
-            results.tail(10).iloc[::-1],
-            use_container_width=True,
-            hide_index=True
-        )
-
-
-# ============================================================
-# PAGE 2: STUDENT TRANSACTIONS
-# ============================================================
-
-elif page == "Student Transactions":
-
-    section_title("👨‍🎓 Student Fee Collection")
-
-    if transactions.empty:
-
-        st.warning("No student transaction data available.")
-
-    else:
-
-        total_fees = transactions["amount"].sum()
-
-        col1, col2, col3 = st.columns(3)
-
-        with col1:
+        with b:
             metric_card(
-                "Total Students",
-                f"{len(transactions)}",
-                "Students in the transaction file",
-                "#2563eb"
+                "Successful",
+                str(int(latest["successful_transactions"]))
             )
 
-        with col2:
+        with c:
             metric_card(
-                "Total Fee Amount",
-                f"PKR {total_fees:,.0f}",
-                "Total uploaded fee amount",
-                "#16a34a"
+                "Rejected",
+                str(int(latest["rejected_transactions"]))
             )
 
-        with col3:
-            average_fee = (
-                total_fees / len(transactions)
-                if len(transactions) else 0
-            )
-
+        with d:
             metric_card(
-                "Average Student Fee",
-                f"PKR {average_fee:,.0f}",
-                "Average amount per student",
-                "#7c3aed"
+                "Verification",
+                str(latest["verification_result"])
             )
 
-        st.markdown("---")
-
-        fee_chart = px.bar(
-            transactions,
-            x="student_name",
-            y="amount",
-            color="student_name",
-            text="amount",
-            title="Student-wise Fee Collection",
-            labels={
-                "student_name": "Student",
-                "amount": "Fee Amount (PKR)"
-            }
+        st.markdown(
+            '<div class="section-title">Scenario Comparison</div>',
+            unsafe_allow_html=True
         )
 
-        fee_chart.update_traces(
-            texttemplate="PKR %{text:,.0f}",
-            textposition="outside"
-        )
-
-        fee_chart.update_layout(
-            showlegend=False,
-            template="plotly_white"
-        )
-
-        st.plotly_chart(
-            fee_chart,
-            use_container_width=True
-        )
-
-        section_title("📋 Student Records")
-
-        st.dataframe(
-            transactions,
-            use_container_width=True,
-            hide_index=True
-        )
-
-
-# ============================================================
-# PAGE 3: PERFORMANCE ANALYSIS
-# ============================================================
-
-elif page == "Performance Analysis":
-
-    section_title("📈 CPSEF Performance Analysis")
-
-    if results.empty:
-
-        st.warning("Run simulations to display performance graphs.")
-
-    else:
-
-        # Transaction status
-
-        status_data = results.groupby(
+        comparison = results.groupby(
             "scenario", as_index=False
         )[
             [
                 "successful_transactions",
-                "rejected_transactions"
+                "rejected_transactions",
+                "collected_fees"
             ]
         ].sum()
 
-        status_long = status_data.melt(
+        fig = px.bar(
+            comparison,
+            x="scenario",
+            y=[
+                "successful_transactions",
+                "rejected_transactions"
+            ],
+            barmode="group",
+            title="Successful vs Rejected Transactions",
+            labels={
+                "value": "Number of Transactions",
+                "scenario": "Simulation Scenario",
+                "variable": "Transaction Status"
+            }
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+
+# =========================================================
+# STUDENT TRANSACTIONS PAGE
+# =========================================================
+
+elif page == "Student Transactions":
+
+    st.markdown(
+        '<div class="section-title">Student Fee Transactions</div>',
+        unsafe_allow_html=True
+    )
+
+    if transactions.empty:
+
+        st.warning(
+            "No student transaction data found. "
+            "Check transactions.csv in the root or data folder."
+        )
+
+    else:
+
+        required = [
+            "student_id",
+            "student_name",
+            "amount"
+        ]
+
+        if all(col in transactions.columns for col in required):
+
+            transactions["amount"] = pd.to_numeric(
+                transactions["amount"],
+                errors="coerce"
+            ).fillna(0)
+
+            total_students = len(transactions)
+            total_fees = transactions["amount"].sum()
+
+            c1, c2 = st.columns(2)
+
+            with c1:
+                metric_card(
+                    "Total Student Records",
+                    str(total_students)
+                )
+
+            with c2:
+                metric_card(
+                    "Total Fee Amount",
+                    f"PKR {total_fees:,.2f}"
+                )
+
+            st.markdown("### Student Fee Records")
+
+            st.dataframe(
+                transactions,
+                use_container_width=True,
+                hide_index=True
+            )
+
+            fig = px.bar(
+                transactions,
+                x="student_name",
+                y="amount",
+                color="student_name",
+                title="Student-wise Fee Collection",
+                labels={
+                    "student_name": "Student",
+                    "amount": "Fee Amount (PKR)"
+                }
+            )
+
+            st.plotly_chart(
+                fig,
+                use_container_width=True
+            )
+
+        else:
+            st.error(
+                "transactions.csv must contain "
+                "student_id, student_name, and amount columns."
+            )
+
+
+# =========================================================
+# PERFORMANCE ANALYSIS PAGE
+# =========================================================
+
+elif page == "Performance Analysis":
+
+    st.markdown(
+        '<div class="section-title">CPSEF Performance Analysis</div>',
+        unsafe_allow_html=True
+    )
+
+    if results.empty:
+
+        st.warning("No simulation results available.")
+
+    else:
+
+        # 1. Transaction Status
+        status_data = results[
+            [
+                "scenario",
+                "successful_transactions",
+                "rejected_transactions"
+            ]
+        ].melt(
             id_vars="scenario",
             var_name="Transaction Status",
             value_name="Transactions"
         )
 
-        status_chart = px.bar(
-            status_long,
+        fig1 = px.bar(
+            status_data,
             x="scenario",
             y="Transactions",
             color="Transaction Status",
             barmode="group",
-            text="Transactions",
-            title="Successful vs Rejected Transactions"
+            title="1. Transaction Status Comparison"
         )
 
-        status_chart.update_layout(template="plotly_white")
-
         st.plotly_chart(
-            status_chart,
+            fig1,
             use_container_width=True
         )
 
-        # Throughput
-
-        section_title("🚀 Throughput Comparison")
-
-        throughput_chart = px.bar(
+        # 2. Throughput
+        fig2 = px.bar(
             results,
             x="scenario",
             y="throughput_tps",
             color="scenario",
-            text="throughput_tps",
-            title="Local Python Simulation Throughput",
+            title="2. Throughput Comparison",
             labels={
-                "scenario": "Scenario",
-                "throughput_tps": "Throughput (TPS)"
+                "throughput_tps": "Throughput (TPS)",
+                "scenario": "Scenario"
             }
         )
 
-        throughput_chart.update_traces(
-            texttemplate="%{text:.2f} TPS",
-            textposition="outside"
-        )
-
-        throughput_chart.update_layout(
-            template="plotly_white",
-            showlegend=False
-        )
-
         st.plotly_chart(
-            throughput_chart,
+            fig2,
             use_container_width=True
         )
 
-        # Processing time
-
-        section_title("⏱️ Processing Time Comparison")
-
-        time_chart = px.bar(
+        # 3. Processing Time
+        fig3 = px.bar(
             results,
             x="scenario",
             y="processing_time",
             color="scenario",
-            text="processing_time",
-            title="Batch Processing Time",
+            title="3. Processing Time Comparison",
             labels={
-                "scenario": "Scenario",
-                "processing_time": "Seconds"
+                "processing_time": "Processing Time (Seconds)",
+                "scenario": "Scenario"
             }
         )
 
-        time_chart.update_traces(
-            texttemplate="%{text:.5f} sec",
-            textposition="outside"
-        )
-
-        time_chart.update_layout(
-            template="plotly_white",
-            showlegend=False
-        )
-
         st.plotly_chart(
-            time_chart,
+            fig3,
             use_container_width=True
         )
 
-        # Fee comparison
-
-        section_title("💰 Submitted vs Collected Fees")
-
-        fee_data = results.groupby(
-            "scenario", as_index=False
-        )[
-            ["submitted_fees", "collected_fees"]
-        ].sum()
-
-        fee_long = fee_data.melt(
+        # 4. Fee Comparison
+        fee_data = results[
+            [
+                "scenario",
+                "submitted_fees",
+                "collected_fees"
+            ]
+        ].melt(
             id_vars="scenario",
             var_name="Fee Type",
             value_name="Amount"
         )
 
-        fee_chart = px.bar(
-            fee_long,
+        fig4 = px.bar(
+            fee_data,
             x="scenario",
             y="Amount",
             color="Fee Type",
             barmode="group",
-            text="Amount",
-            title="Submitted vs Collected Fees (PKR)"
+            title="4. Fee Comparison",
+            labels={
+                "Amount": "Fee Amount (PKR)",
+                "scenario": "Scenario"
+            }
         )
 
-        fee_chart.update_layout(template="plotly_white")
-
         st.plotly_chart(
-            fee_chart,
+            fig4,
             use_container_width=True
         )
 
+        # 5. Average Fee
+        fig5 = px.bar(
+            results,
+            x="scenario",
+            y="average_fee",
+            color="scenario",
+            title="5. Average Fee Comparison",
+            labels={
+                "average_fee": "Average Fee (PKR)",
+                "scenario": "Scenario"
+            }
+        )
 
-# ============================================================
-# PAGE 4: SIMULATION HISTORY
-# ============================================================
+        st.plotly_chart(
+            fig5,
+            use_container_width=True
+        )
+
+        st.markdown("### Detailed Performance Data")
+
+        st.dataframe(
+            results,
+            use_container_width=True,
+            hide_index=True
+        )
+
+
+# =========================================================
+# SIMULATION HISTORY PAGE
+# =========================================================
 
 elif page == "Simulation History":
 
-    section_title("📚 Complete Simulation History")
+    st.markdown(
+        '<div class="section-title">Simulation History</div>',
+        unsafe_allow_html=True
+    )
 
     if results.empty:
 
-        st.warning("No simulation history available.")
+        st.warning("No simulation history found.")
 
     else:
 
@@ -787,57 +643,32 @@ elif page == "Simulation History":
             use_container_width=True,
             hide_index=True
         )
+
+        st.markdown("### Download Simulation Results")
 
         csv_data = results.to_csv(
             index=False
         ).encode("utf-8")
 
         st.download_button(
-            label="⬇ Download Simulation Results CSV",
+            label="Download Simulation Results CSV",
             data=csv_data,
             file_name="simulation_results.csv",
             mime="text/csv"
         )
 
-        st.markdown("---")
 
-        section_title("📊 Verification Summary")
-
-        verification_counts = results[
-            "verification_result"
-        ].value_counts().reset_index()
-
-        verification_counts.columns = [
-            "Verification Result",
-            "Count"
-        ]
-
-        verification_chart = px.pie(
-            verification_counts,
-            names="Verification Result",
-            values="Count",
-            hole=0.45,
-            title="Batch Verification Results"
-        )
-
-        st.plotly_chart(
-            verification_chart,
-            use_container_width=True
-        )
-
-
-# ============================================================
+# =========================================================
 # FOOTER
-# ============================================================
+# =========================================================
 
-st.markdown(
-    """
-    <div class="footer">
-        <b>Student Fee Payment Optimistic Rollup</b><br>
-        CPSEF Performance and Security Evaluation Dashboard<br>
-        Educational Python Simulation — Not a Production Blockchain<br>
-        TPS represents local Python simulation throughput.
-    </div>
-    """,
-    unsafe_allow_html=True
-)
+st.markdown("""
+<div class="footer">
+    <b>Student Fee Payment Optimistic Rollup</b><br>
+    Blockchain Project | CPSEF Evaluation Framework<br><br>
+    Educational Python simulation only.
+    It does not connect to a real blockchain network.<br>
+    TPS represents local Python simulation throughput,
+    not actual blockchain network throughput.
+</div>
+""", unsafe_allow_html=True)
